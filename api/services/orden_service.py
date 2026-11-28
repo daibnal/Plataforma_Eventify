@@ -19,6 +19,7 @@ def agregar_orden(orden: OrdenCompra):
     """
     usuario = db.usuarios.find_one({"run": orden.run, "dv": orden.dv})
     evento = db.eventos.find_one({"codigo": orden.codigo_evento})
+    evento = db.eventos.find_one({"codigo": orden.codigo_evento, "eliminado": {"$ne": True}})
 
     if not usuario or not evento:
         return None
