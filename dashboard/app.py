@@ -311,10 +311,11 @@ else:
         st.info("No hay eventos registrados.")
         codigos_existentes = []
 
-crud_post, crud_put, crud_delete = st.tabs([
+crud_post, crud_put, crud_delete, crud_restore = st.tabs([
     "➕ Registrar Nuevo Evento (POST)",
     "✏️ Actualizar Evento (PUT)",
     "🗑️ Eliminar Evento (DELETE)",
+    "♻️ Restaurar Evento",
 ])
 
 # --- POST ---
@@ -448,7 +449,7 @@ with crud_delete:
         else:
             cod_del = st.text_input("Código del evento a eliminar", key="del_text")
 
-        submit_del = st.form_submit_button("Eliminar Evento")
+        submit_del = st.form_submit_button("Eliminar Evento. Se puede restaurar")
 
         if submit_del and cod_del:
             try:
@@ -461,3 +462,35 @@ with crud_delete:
                     st.rerun()
             except requests.RequestException as exc:
                 st.error(f"Error al conectar con la API: {exc}")
+
+# --- RESTAURAR ---
+with crud_restore:
+    eliminados_raw, eliminados_err = api_get(f"{ENDPOINTS['evento_item']}/eliminados")
+    if eliminados_err:
+        st.warning(eliminados_err)
+    elif not eliminados_raw:
+        st.info("No hay eventos eliminados.")
+    else:
+        df_elim = pd.DataFrame(eliminados_raw)
+        cols_elim = [c for c in ["codigo", "titulo", "tipo", "fecha_eliminacion"] if c in df_elim.columns]
+        st.dataframe(df_elim[cols_elim], use_container_width=True, hide_index=True)
+
+        with st.form("form_restaurar_evento"):
+            cod_res = st.selectbox(
+                "Selecciona código del evento a restaurar",
+                df_elim["codigo"].tolist(),
+                key="res_select",
+            )
+            submit_res = st.form_submit_button("Restaurar Evento")
+
+            if submit_res and cod_res:
+                try:
+                    res = requests.put(f"{ENDPOINTS['evento_item']}/{cod_res}/restaurar", timeout=10)
+                    if res.status_code >= 400:
+                        st.error(f"Error {res.status_code}: {res.json().get('detail', res.text)}")
+                    else:
+                        st.cache_data.clear()
+                        st.success(res.json().get("mensaje", "Evento restaurado."))
+                        st.rerun()
+                except requests.RequestException as exc:
+                    st.error(f"Error al conectar con la API: {exc}")
