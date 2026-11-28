@@ -25,6 +25,10 @@ def filtro_por_ciudad(ciudad: str):
 
     return resultado
 
+@router.get("/eliminados")
+def obtener_eliminados():
+    return listar_eliminados()
+
 @router.get("/{codigo}")
 def filtro_por_codigo(codigo: str):
     resultado = buscar_por_codigo(codigo)
@@ -62,6 +66,16 @@ def modificar_evento(codigo: str, cambios: EventoCambios):
         )
 
     return {"mensaje": "Evento actualizado correctamente"}
+
+@router.put("/{codigo}/restaurar")
+def restaurar(codigo: str):
+    if restaurar_evento(codigo) == 0:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No hay un evento eliminado con codigo {codigo}"
+        )
+
+    return {"mensaje": "Evento restaurado correctamente"}
 
 @router.delete("/{codigo}")
 def borrar_evento(codigo: str):
