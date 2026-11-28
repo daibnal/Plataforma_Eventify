@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from api.services.evento_service import (
-    listar_eventos, buscar_por_codigo, filtrar_por_ciudad,
-    agregar_evento, actualizar_evento, eliminar_evento
+    listar_eventos, listar_eliminados, buscar_por_codigo, filtrar_por_ciudad,
+    agregar_evento, actualizar_evento, eliminar_evento, restaurar_evento
 )
 from api.models.evento import Evento, EventoCambios
 
