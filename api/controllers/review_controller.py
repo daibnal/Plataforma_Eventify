@@ -15,4 +15,10 @@ def crear_review(review: ReviewEvaluacion):
     resultado = agregar_review(review)
     if not resultado:
         raise HTTPException(status_code=404, detail="Usuario o evento no encontrado")
+    if isinstance(resultado, dict) and "error" in resultado:
+        status_code = 404 if resultado["error"] == "not_found" else 400
+        raise HTTPException(
+            status_code=status_code,
+            detail=resultado.get("detalle", "Solicitud no válida"),
+        )
     return resultado
