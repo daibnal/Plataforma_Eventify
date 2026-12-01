@@ -465,16 +465,18 @@ with crud_delete:
 
 st.divider()
 
-
 # =========================================================
 # 4. PANEL DE ADMINISTRACIÓN DE USUARIOS (CRUD VÍA API)
 # =========================================================
 st.subheader("4. Panel de Administración de Usuarios (CRUD vía API)")
 
+if "usr_flash_msg" in st.session_state:
+    st.success(st.session_state.pop("usr_flash_msg"))
+
 usr_tab_list, usr_tab_search, usr_tab_create = st.tabs([
-    "📋 Listar Usuarios (GET)",
-    "🔍 Buscar por RUN (GET)",
-    "➕ Registrar Usuario (POST)",
+    "Listar Usuarios (GET)",
+    "Buscar por RUN (GET)",
+    "Registrar Usuario (POST)",
 ])
 
 # --- LISTAR USUARIOS ---
@@ -484,6 +486,10 @@ with usr_tab_list:
         st.warning(usuarios_err)
     elif usuarios_raw:
         df_usr = pd.DataFrame(usuarios_raw)
+        if "fecha_nacimiento" in df_usr.columns:
+            df_usr["fecha_nacimiento"] = pd.to_datetime(
+                df_usr["fecha_nacimiento"], errors="coerce"
+            ).dt.strftime("%Y-%m-%d").fillna(df_usr["fecha_nacimiento"].astype(str))
         cols_usr = [
             c for c in ["run", "dv", "nombre", "apellido", "correo", "telefono", "fecha_nacimiento", "es_vip"]
             if c in df_usr.columns
@@ -560,10 +566,16 @@ with usr_tab_create:
             try:
                 res = requests.post(ENDPOINTS["usuarios"], json=payload_usr, timeout=10)
                 if res.status_code >= 400:
-                    st.error(f"Error {res.status_code}: {res.json().get('detail', res.text)}")
+                    try:
+                        detalle = res.json().get("detail", res.text)
+                    except ValueError:
+                        detalle = res.text
+                    st.error(f"Error {res.status_code}: {detalle}")
                 else:
                     st.cache_data.clear()
-                    st.success(f"Usuario {u_nombre.strip()} {u_apellido.strip()} registrado correctamente.")
+                    st.session_state["usr_flash_msg"] = (
+                        f"Usuario {u_nombre.strip()} {u_apellido.strip()} (RUN {run_clean}-{dv_clean}) registrado correctamente."
+                    )
                     st.rerun()
             except requests.RequestException as exc:
                 st.error(f"Error al conectar con la API: {exc}")
