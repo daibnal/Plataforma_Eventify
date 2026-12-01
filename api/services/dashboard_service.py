@@ -12,7 +12,7 @@ class DashboardService:
         """
         # KPI 1: tickets vendidos / stock inicial de los eventos activos
         pipeline_ocupacion = [
-            {"$match": {"activo": True}},
+            {"$match": {"activo": True, "eliminado": {"$ne": True}}},
             {
                 "$group": {
                     "_id": None,
@@ -175,6 +175,7 @@ class DashboardService:
         recaudacion, tickets vendidos, ocupacion y rendimiento por evento.
         """
         pipeline = [
+            {"$match": {"eliminado": {"$ne": True}}},
             {
                 "$addFields": {
                     "stock_total": {"$sum": "$tickets.stock_ini"},
@@ -246,6 +247,7 @@ class DashboardService:
                 "$match": {
                     "$expr": {"$gt": ["$fecha_hora_ini", "$$NOW"]},
                     "ubicacion.ciudad": ciudad,
+                    "eliminado": {"$ne": True},
                     "tickets": {
                         "$elemMatch": {
                             "disponibles": {"$gte": 1},
@@ -300,6 +302,7 @@ class DashboardService:
         Usa $lookup con subpipeline, $addFields encadenados y $switch.
         """
         pipeline = [
+            {"$match": {"eliminado": {"$ne": True}}},
             {
                 "$lookup": {
                     "from": "review_evaluaciones",

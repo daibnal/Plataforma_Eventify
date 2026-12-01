@@ -311,10 +311,11 @@ else:
         st.info("No hay eventos registrados.")
         codigos_existentes = []
 
-crud_post, crud_put, crud_delete = st.tabs([
+crud_post, crud_put, crud_delete, crud_restore = st.tabs([
     "➕ Registrar Nuevo Evento (POST)",
     "✏️ Actualizar Evento (PUT)",
     "🗑️ Eliminar Evento (DELETE)",
+    "♻️ Restaurar Evento",
 ])
 
 # --- POST ---
@@ -358,11 +359,16 @@ with crud_post:
 
         submit_post = st.form_submit_button("Crear Evento")
         if submit_post:
+            inicio = datetime.combine(fecha_ini, hora_ini)
+            fin = datetime.combine(fecha_fin, hora_fin)
+
             if not (codigo and titulo and descripcion and calle):
                 st.error("Completa todos los campos obligatorios marcados con *.")
+            elif fin <= inicio:
+                st.error("La fecha y hora de término debe ser posterior a la de inicio.")
             else:
-                dt_ini = datetime.combine(fecha_ini, hora_ini).isoformat()
-                dt_fin = datetime.combine(fecha_fin, hora_fin).isoformat()
+                dt_ini = inicio.isoformat()
+                dt_fin = fin.isoformat()
                 payload = {
                     "codigo": codigo.strip(),
                     "titulo": titulo.strip(),
@@ -443,7 +449,7 @@ with crud_delete:
         else:
             cod_del = st.text_input("Código del evento a eliminar", key="del_text")
 
-        submit_del = st.form_submit_button("Eliminar Evento")
+        submit_del = st.form_submit_button("Eliminar Evento. Se puede restaurar")
 
         if submit_del and cod_del:
             try:

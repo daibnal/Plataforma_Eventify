@@ -17,6 +17,7 @@ def agregar_review(review: ReviewEvaluacion):
     """
     usuario = db.usuarios.find_one({"run": review.run, "dv": review.dv})
     evento = db.eventos.find_one({"codigo": review.codigo_evento})
+    evento = db.eventos.find_one({"codigo": review.codigo_evento, "eliminado": {"$ne": True}})
 
     if not usuario or not evento:
         return None
