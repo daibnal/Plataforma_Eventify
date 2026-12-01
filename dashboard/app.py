@@ -24,6 +24,8 @@ ENDPOINTS = {
     "eventos": f"{API_BASE_URL}/eventos/",
     "evento_item": f"{API_BASE_URL}/eventos",
     "ordenes": f"{API_BASE_URL}/ordenes/",
+    "usuarios": f"{API_BASE_URL}/usuarios/",
+    "usuario_item": f"{API_BASE_URL}/usuarios",
 }
 
 
