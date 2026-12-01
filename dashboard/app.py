@@ -456,3 +456,108 @@ with crud_delete:
                     st.rerun()
             except requests.RequestException as exc:
                 st.error(f"Error al conectar con la API: {exc}")
+
+st.divider()
+
+
+# =========================================================
+# 4. PANEL DE ADMINISTRACIÓN DE USUARIOS (CRUD VÍA API)
+# =========================================================
+st.subheader("4. Panel de Administración de Usuarios (CRUD vía API)")
+
+usr_tab_list, usr_tab_search, usr_tab_create = st.tabs([
+    "📋 Listar Usuarios (GET)",
+    "🔍 Buscar por RUN (GET)",
+    "➕ Registrar Usuario (POST)",
+])
+
+# --- LISTAR USUARIOS ---
+with usr_tab_list:
+    usuarios_raw, usuarios_err = api_get(ENDPOINTS["usuarios"])
+    if usuarios_err:
+        st.warning(usuarios_err)
+    elif usuarios_raw:
+        df_usr = pd.DataFrame(usuarios_raw)
+        cols_usr = [
+            c for c in ["run", "dv", "nombre", "apellido", "correo", "telefono", "fecha_nacimiento", "es_vip"]
+            if c in df_usr.columns
+        ]
+        st.dataframe(df_usr[cols_usr] if cols_usr else df_usr, use_container_width=True, hide_index=True)
+    else:
+        st.info("No hay usuarios registrados.")
+
+# --- BUSCAR USUARIO POR RUN ---
+with usr_tab_search:
+    with st.form("form_buscar_usuario"):
+        run_busqueda = st.text_input("RUN del usuario (sin puntos ni guion)*", placeholder="21684030")
+        submit_buscar_usr = st.form_submit_button("Buscar Usuario")
+
+    if submit_buscar_usr:
+        run_q = run_busqueda.strip()
+        if not re.fullmatch(r"[1-9][0-9]{6,7}", run_q):
+            st.error("Ingresa un RUN válido de 7 u 8 dígitos sin puntos ni guion (sin iniciar con 0).")
+        else:
+            res_usr, err_usr = api_get(f"{ENDPOINTS['usuario_item']}/{run_q}")
+            if err_usr:
+                st.warning(err_usr)
+            elif res_usr:
+                st.success(f"Usuario encontrado (RUN {run_q}):")
+                st.json(res_usr)
+            else:
+                st.info("Sin resultados.")
+
+# --- CREAR USUARIO ---
+with usr_tab_create:
+    with st.form("form_crear_usuario", clear_on_submit=True):
+        u_r1_1, u_r1_2 = st.columns(2)
+        u_run = u_r1_1.text_input("RUN (sin puntos ni guion)*", placeholder="21684030")
+        u_dv = u_r1_2.text_input("Dígito verificador (0-9 o K)*", max_chars=1, placeholder="5")
+
+        u_r2_1, u_r2_2 = st.columns(2)
+        u_nombre = u_r2_1.text_input("Nombre*", placeholder="Camila")
+        u_apellido = u_r2_2.text_input("Apellido*", placeholder="Ríos")
+
+        u_r3_1, u_r3_2 = st.columns(2)
+        u_correo = u_r3_1.text_input("Correo electrónico*", placeholder="camila.rios@correo.cl")
+        u_telefono = u_r3_2.text_input("Teléfono*", placeholder="+56912345678")
+
+        u_r4_1, u_r4_2 = st.columns(2)
+        u_fecha_nac = u_r4_1.date_input("Fecha de nacimiento*", value=date(1998, 5, 14))
+        u_es_vip = u_r4_2.checkbox("Cliente VIP (es_vip)", value=False)
+
+        submit_usr_post = st.form_submit_button("Registrar Usuario")
+
+    if submit_usr_post:
+        run_clean = u_run.strip()
+        dv_clean = u_dv.strip().upper()
+        correo_clean = u_correo.strip()
+
+        if not all([run_clean, dv_clean, u_nombre.strip(), u_apellido.strip(), correo_clean, u_telefono.strip()]):
+            st.error("Completa todos los campos obligatorios marcados con *.")
+        elif not re.fullmatch(r"[1-9][0-9]{6,7}", run_clean):
+            st.error("El RUN debe tener entre 7 y 8 dígitos numéricos y no comenzar con 0.")
+        elif not re.fullmatch(r"[0-9K]", dv_clean):
+            st.error("El DV debe ser un dígito (0-9) o 'K'.")
+        elif not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", correo_clean):
+            st.error("Ingresa un correo electrónico con formato válido.")
+        else:
+            payload_usr = {
+                "run": run_clean,
+                "dv": dv_clean,
+                "nombre": u_nombre.strip(),
+                "apellido": u_apellido.strip(),
+                "correo": correo_clean,
+                "telefono": u_telefono.strip(),
+                "fecha_nacimiento": f"{u_fecha_nac.isoformat()}T00:00:00Z",
+                "es_vip": bool(u_es_vip),
+            }
+            try:
+                res = requests.post(ENDPOINTS["usuarios"], json=payload_usr, timeout=10)
+                if res.status_code >= 400:
+                    st.error(f"Error {res.status_code}: {res.json().get('detail', res.text)}")
+                else:
+                    st.cache_data.clear()
+                    st.success(f"Usuario {u_nombre.strip()} {u_apellido.strip()} registrado correctamente.")
+                    st.rerun()
+            except requests.RequestException as exc:
+                st.error(f"Error al conectar con la API: {exc}")
