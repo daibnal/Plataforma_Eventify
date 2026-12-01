@@ -4,4 +4,5 @@ class OrdenCompra(BaseModel):
     run: str
     dv: str
     codigo_evento: str
-    total: int
+    tipo_ticket: str
+    cantidad: int

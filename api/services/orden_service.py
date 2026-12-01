@@ -13,26 +13,67 @@ def listar_ordenes():
 
 def agregar_orden(orden: OrdenCompra):
     """
-        Agrega una nueva orden de compra
-        Busca el _id del usuario por su RUN y el del evento por su codigo,
-        igual que el seed con findOne()._id, y los guarda como referencia
+        Agrega una nueva orden de compra y descuenta las entradas del evento
+        1. Busca el usuario por RUN y el evento por codigo (no eliminado)
+        2. Busca el tipo de ticket dentro del evento (embebido)
+        3. Descuenta las entradas solo si hay stock suficiente
+        4. Registra la orden con el total calculado (precio x cantidad)
     """
     usuario = db.usuarios.find_one({"run": orden.run, "dv": orden.dv})
-    evento = db.eventos.find_one({"codigo": orden.codigo_evento})
     evento = db.eventos.find_one({"codigo": orden.codigo_evento, "eliminado": {"$ne": True}})
 
     if not usuario or not evento:
-        return None
+        return {"error": "not_found", "detalle": "Usuario o evento no encontrado (o evento eliminado)."}
+
+    # Buscar el tipo de ticket dentro del arreglo embebido
+    ticket = None
+    for t in evento["tickets"]:
+        if t["tipo"] == orden.tipo_ticket:
+            ticket = t
+
+    if not ticket:
+        return {"error": "not_found", "detalle": f"El evento no tiene el ticket '{orden.tipo_ticket}'."}
+
+    # Descontar entradas: solo si ESE ticket tiene stock suficiente
+    resultado = db.eventos.update_one(
+        {
+            "_id": evento["_id"],
+            "tickets": {
+                "$elemMatch": {
+                    "tipo": orden.tipo_ticket,
+                    "disponibles": {"$gte": orden.cantidad}
+                }
+            }
+        },
+        {"$inc": {"tickets.$.disponibles": -orden.cantidad}}
+    )
+
+    if resultado.matched_count == 0:
+        return {"error": "bad_request", "detalle": "No hay suficientes entradas disponibles para ese ticket."}
+
+    total = ticket["precio"] * orden.cantidad
 
     documento = {
         "usuario_id": usuario["_id"],
         "evento_id": evento["_id"],
-        "total": orden.total,
+        "tipo_ticket": orden.tipo_ticket,
+        "cantidad": orden.cantidad,
+        "total": total,
         "fecha": datetime.now()
     }
 
-    db.ordenes_compra.insert_one(documento)
+    try:
+        db.ordenes_compra.insert_one(documento)
+    except Exception:
+        # Si la orden no se pudo guardar, se devuelven las entradas
+        db.eventos.update_one(
+            {"_id": evento["_id"], "tickets.tipo": orden.tipo_ticket},
+            {"$inc": {"tickets.$.disponibles": orden.cantidad}}
+        )
+        raise
 
     return {
-        "mensaje": "Orden agregada correctamente"
+        "mensaje": "Orden agregada correctamente",
+        "total": total,
+        "disponibles_restantes": ticket["disponibles"] - orden.cantidad
     }

@@ -22,6 +22,7 @@ ENDPOINTS = {
     "calidad_precio": f"{API_BASE_URL}/consultas/calidad-precio",
     "eventos": f"{API_BASE_URL}/eventos/",
     "evento_item": f"{API_BASE_URL}/eventos",
+    "ordenes": f"{API_BASE_URL}/ordenes/",
 }
 
 
@@ -577,5 +578,52 @@ with usr_tab_create:
                         f"Usuario {u_nombre.strip()} {u_apellido.strip()} (RUN {run_clean}-{dv_clean}) registrado correctamente."
                     )
                     st.rerun()
+            except requests.RequestException as exc:
+                st.error(f"Error al conectar con la API: {exc}")
+
+                st.divider()
+
+# =========================================================
+# 5. REGISTRO DE ÓRDENES DE COMPRA (descuenta disponibles)
+# =========================================================
+st.subheader("5. Registrar Orden de Compra")
+
+with st.form("form_crear_orden"):
+    o_c1, o_c2, o_c3 = st.columns(3)
+    run_orden = o_c1.text_input("RUN del comprador (sin puntos ni DV)*")
+    dv_orden = o_c2.text_input("DV*", max_chars=1, key="dv_orden")
+    if codigos_existentes:
+        evento_orden = o_c3.selectbox("Código del evento*", codigos_existentes, key="orden_evento")
+    else:
+        evento_orden = o_c3.text_input("Código del evento*", key="orden_evento_txt")
+
+    o_c4, o_c5 = st.columns(2)
+    tipo_orden = o_c4.text_input("Tipo de ticket*", value="General", key="orden_tipo")
+    cantidad_orden = o_c5.number_input("Cantidad*", min_value=1, value=1, step=1, key="orden_cantidad")
+
+    submit_orden = st.form_submit_button("Registrar Orden")
+
+    if submit_orden:
+        if not (run_orden and dv_orden and evento_orden and tipo_orden):
+            st.error("Completa todos los campos obligatorios marcados con *.")
+        else:
+            payload_orden = {
+                "run": run_orden.strip(),
+                "dv": dv_orden.strip(),
+                "codigo_evento": evento_orden.strip(),
+                "tipo_ticket": tipo_orden.strip(),
+                "cantidad": int(cantidad_orden),
+            }
+            try:
+                res = requests.post(ENDPOINTS["ordenes"], json=payload_orden, timeout=10)
+                if res.status_code >= 400:
+                    st.error(f"Error {res.status_code}: {res.json().get('detail', res.text)}")
+                else:
+                    datos = res.json()
+                    st.cache_data.clear()
+                    st.success(
+                        f"{datos.get('mensaje')} — Total: {formato_clp(datos.get('total', 0))}. "
+                        f"Quedan {datos.get('disponibles_restantes')} entradas de ese tipo."
+                    )
             except requests.RequestException as exc:
                 st.error(f"Error al conectar con la API: {exc}")
